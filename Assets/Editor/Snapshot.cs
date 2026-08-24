@@ -3,26 +3,44 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Headless still of the generated world (no playmode) — the fast visual
-// check between full WebGL-probe rounds. Run WITHOUT -nographics:
+// Headless stills of a generated deck (no playmode) — the fast visual check
+// between full WebGL-probe rounds. Run WITHOUT -nographics:
 //   Unity -batchmode -projectPath . -executeMethod Snapshot.Shot -quit -logFile -
 public static class Snapshot
 {
     public static void Shot()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        Bootstrap.BuildWorld();
+        var d = DeckGen.Generate(Game.SEED, 1);
+        var root = DeckBuilder.Build(d);
+        root.SetActive(true);
+        RenderSettings.fog = false; // stills read better without depth haze
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = d.theme.hemi * 0.5f;
+        RenderSettings.ambientEquatorColor = d.theme.amb * 0.4f;
+        RenderSettings.ambientGroundColor = d.theme.fog * 2f;
 
-        var cam = new GameObject("snapcam").AddComponent<Camera>();
-        cam.transform.position = new Vector3(6f, 9f, -13f);
-        cam.transform.LookAt(new Vector3(0, 0.5f, 0));
+        float cx = d.w * DeckGen.CELL / 2, cz = d.h * DeckGen.CELL / 2;
+        var wide = new GameObject("snapwide").AddComponent<Camera>();
+        wide.transform.position = new Vector3(cx, 150f, cz - 20f);
+        wide.transform.LookAt(new Vector3(cx, 0, cz));
+        wide.farClipPlane = 400f;
 
-        var eye = new GameObject("eyecam").AddComponent<Camera>();
-        eye.transform.position = new Vector3(0, 1.65f, -5f);
-        eye.transform.LookAt(new Vector3(0, 1.2f, 8f)); // facing the RED north pillar
+        var eye = new GameObject("snapeye").AddComponent<Camera>();
+        eye.transform.position = new Vector3(d.spawn.x, 1.65f, d.spawn.y);
+        eye.transform.rotation = Quaternion.Euler(0, d.spawnYawDeg, 0);
+        eye.farClipPlane = 400f;
 
-        Save(cam, "snapshot_wide.png");
+        // third shot: standing at the lift lobby call point, facing the cab
+        var lobby = root.GetComponent<DeckRoot>().lobby;
+        var lift = new GameObject("snaplift").AddComponent<Camera>();
+        lift.transform.position = lobby.CallPoint + new Vector3(0, 1.65f, 0);
+        lift.transform.rotation = Quaternion.Euler(0, lobby.outYawDeg + 180f, 0);
+        lift.farClipPlane = 400f;
+
+        Save(wide, "snapshot_wide.png");
         Save(eye, "snapshot_eye.png");
+        Save(lift, "snapshot_lift.png");
         Debug.Log("SNAPSHOT OK");
     }
 

@@ -20,6 +20,16 @@ public static class Setup
             var baseLit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             AssetDatabase.CreateAsset(baseLit, "Assets/Resources/BaseLit.mat");
         }
+        if (!AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/BaseGlow.mat"))
+        {
+            // emission ON at build time — otherwise URP strips the _EMISSION
+            // shader variant and every runtime glow renders black in players
+            var baseGlow = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            baseGlow.EnableKeyword("_EMISSION");
+            baseGlow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            baseGlow.SetColor("_EmissionColor", Color.white);
+            AssetDatabase.CreateAsset(baseGlow, "Assets/Resources/BaseGlow.mat");
+        }
 
         var rd = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/URP_Renderer.asset");
         if (!rd)
@@ -38,6 +48,12 @@ public static class Setup
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("bootstrap").AddComponent<Bootstrap>();
+        // ambient baked INTO the scene — runtime RenderSettings.ambient* edits
+        // never take effect in the WebGL player, serialized settings always do
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.62f, 0.66f, 0.70f);
+        RenderSettings.ambientEquatorColor = new Color(0.38f, 0.41f, 0.45f);
+        RenderSettings.ambientGroundColor = new Color(0.16f, 0.17f, 0.19f);
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.unity", true) };
 
