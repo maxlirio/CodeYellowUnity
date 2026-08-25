@@ -16,17 +16,20 @@ The three.js game stays live and untouched throughout.
 - **Honest verification**: batch-mode play tests + screenshot probes before any
   "done" claim. Build the headless harness FIRST (see sprite.md lesson).
 
-## Phase plan
+## Phase plan — ALL SIX PHASES COMPLETE (2026-08-25)
 
-| Phase | Scope | three.js source |
+| Phase | Scope | Status |
 |---|---|---|
-| 0 | Walking skeleton: project boots, CLI batch build (Mac+WebGL), FPS controller in a graybox, screenshot probe harness | player.js (movement only) |
-| 1 | Ship interior: deck generation, colliders, lifts | dungeon.js, bridge.js, lift.js, town.js |
-| 2 | Combat: enemies, weapons, projectiles, loot | enemies.js, spells.js, projectiles.js, loot.js, viewmodel.js |
-| 3 | Stations & meta: touchscreens, missions, shop/skills | touchscreens.js, missions.js, machines.js, config.js |
-| 4 | Space: fighters, WAR sim, docking, hull-relative rendering | space.js, ship.js, shipmeshes.js |
-| 5 | Landfall: city, LZ, campaign arc to victory | landfall.js, sectors.js, commander.js |
-| 6 | Co-op (last): Netcode/relay replacing PeerJS | net.js, builds.js |
+| 0 | Walking skeleton: CLI batch builds, FPS graybox, probe harness | ✅ 0acbc25 |
+| 1 | Ship interior: BSP decks, colliders, THE GRAV LIFT | ✅ ab45291 |
+| 2 | Combat: 22-type roster, bolts, carbine, credits/XP | ✅ 89334d3 |
+| 3 | The bridge, diegetic stations, shop/skills/levels | ✅ 95edde9 |
+| 4 | THE SPACE PORT: the mouth, the war, fighters, docking | ✅ 1787e0d |
+| 5 | OPERATION LANDFALL: the planet below, redesigned | ✅ 6c10619 |
+| 6 | JOINT OPS co-op: PeerJS via jslib bridge (kept, not replaced) | ✅ this commit |
+
+Every phase verified by a Playwright probe against the real WebGL build;
+all five phase probes green as a regression suite on the final build.
 
 ## System translations
 

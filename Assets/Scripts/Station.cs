@@ -50,6 +50,7 @@ public class Station : MonoBehaviour
 
         string[] ids = kind == "armory" ? new[] { "stim", "chip", "plate" }
             : kind == "med" ? new[] { "repair" }
+            : kind == "comms" ? new[] { "host", "join", "status" }
             : System.Array.ConvertAll(SKILLS, s => s.id);
 
         // backboard sized to the button stack
@@ -93,6 +94,14 @@ public class Station : MonoBehaviour
         return tm;
     }
 
+    float refreshCd;
+    void Update() // comms state changes on its own — keep the screen honest
+    {
+        if (kind != "comms") return;
+        refreshCd -= Time.deltaTime;
+        if (refreshCd <= 0) { refreshCd = 0.5f; Refresh(); }
+    }
+
     int Price(string id, int baseP, int grow) { return baseP + Game.stats.Bought(id) * grow; }
 
     public void Refresh()
@@ -106,6 +115,20 @@ public class Station : MonoBehaviour
                 case "chip": b.label.text = "FIRE CHIP +3DMG  " + Price("chip", 40, 22) + "c"; break;
                 case "plate": b.label.text = "PLATING +20HP  " + Price("plate", 40, 22) + "c"; break;
                 case "repair": b.label.text = "FULL REPAIR  15c"; break;
+                case "host":
+                    b.label.text = Net.Connected ? "LINKED — OP " + Net.room
+                        : Net.State == 1 && Net.hosting ? "HOSTING — CODE " + Net.room
+                        : "HOST A JOINT OP";
+                    break;
+                case "join":
+                    b.label.text = Bootstrap.typingCode ? "CODE: " + Bootstrap.codeBuffer + "_  (ENTER)"
+                        : "JOIN — TYPE 4-DIGIT CODE";
+                    break;
+                case "status":
+                    b.label.text = Net.Connected ? "WINGMATE ONLINE"
+                        : Net.State == 1 ? "LINKING..."
+                        : Net.State == 3 ? "LINK ERROR — reload to retry" : "OFFLINE";
+                    break;
                 default:
                 {
                     foreach (var (id, name, max) in SKILLS)
@@ -151,6 +174,14 @@ public class Station : MonoBehaviour
                 Game.Msg("Dermal Plating grafted: +20 hull.");
                 break;
             }
+            case "host":
+                if (Net.State == 0) Net.Host(Random.Range(1000, 10000).ToString());
+                break;
+            case "join":
+                if (Net.State == 0) { Bootstrap.typingCode = true; Bootstrap.codeBuffer = ""; }
+                break;
+            case "status":
+                break;
             case "repair":
             {
                 if (p && p.hp >= s.MaxHp) { Game.Msg("Hull already at full."); break; }

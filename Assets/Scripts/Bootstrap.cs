@@ -9,6 +9,8 @@ public class Bootstrap : MonoBehaviour
     PlayerCombat combat;
     static Texture2D white;
     public static ScreenButton hover; // the station button under the crosshair
+    public static bool typingCode;
+    public static string codeBuffer = "";
     int stationIdx, broodLeft = -1;
 
     void Start()
@@ -23,13 +25,36 @@ public class Bootstrap : MonoBehaviour
         Game.player = pc;
         pc.Teleport(new Vector3(d.spawn.x, 0.1f, d.spawn.y), d.spawnYawDeg);
         Game.Msg("The bridge. Gear up at the stations — the grav lift goes DOWN.");
+        // joint-ops via URL: ?room=1234&host=1 or ?room=1234&join=1
+        var urlq = Application.absoluteURL;
+        string roomArg = QueryArg(urlq, "room");
+        if (roomArg != "" && urlq.Contains("host=1")) Net.Host(roomArg);
+        else if (roomArg != "" && urlq.Contains("join=1")) Net.Join(roomArg);
         InvokeRepeating(nameof(PushProbe), 0.5f, 0.5f);
+    }
+
+    static string QueryArg(string url, string key)
+    {
+        int i = url.IndexOf(key + "=");
+        if (i < 0) return "";
+        int s0 = i + key.Length + 1, e = s0;
+        while (e < url.Length && url[e] != '&' && url[e] != '#') e++;
+        return url.Substring(s0, e - s0);
     }
 
     void Update()
     {
         Lift.Tick(Time.deltaTime);
+        Net.Tick(Time.deltaTime);
         prompt = "";
+        if (typingCode) // the comms screen asked for a room code
+        {
+            foreach (char c in Input.inputString)
+                if (c >= '0' && c <= '9' && codeBuffer.Length < 4) codeBuffer += c;
+            if (Input.GetKeyDown(KeyCode.Return) && codeBuffer.Length == 4)
+            { typingCode = false; Net.Join(codeBuffer); }
+            if (Input.GetKeyDown(KeyCode.Escape)) typingCode = false;
+        }
         var lobby = Game.Lobby;
         var p = Game.player;
 
@@ -114,6 +139,7 @@ public class Bootstrap : MonoBehaviour
                 {
                     Game.liberated = true;
                     Game.Msg("DISTRICT LIBERATED — extract and fly home.");
+                    Net.SendFlag("lib");
                 }
             }
         }
@@ -322,6 +348,10 @@ public class Bootstrap : MonoBehaviour
             ",\"brood\":" + broodLeft +
             ",\"liberated\":" + (Game.liberated ? "true" : "false") +
             ",\"won\":" + (Game.campaignWon ? "true" : "false") +
-            ",\"oob\":" + (pf && pf.outOfBounds ? "true" : "false");
+            ",\"oob\":" + (pf && pf.outOfBounds ? "true" : "false") +
+            ",\"net\":" + Net.State +
+            ",\"remoteOn\":" + (Net.RemoteOn ? "true" : "false") +
+            ",\"remoteFloor\":" + Net.remoteFloor +
+            ",\"remoteDist\":" + (Net.RemoteOn ? Vector3.Distance(pos, Net.remotePos).ToString("F1") : "-1");
     }
 }

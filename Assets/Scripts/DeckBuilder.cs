@@ -283,6 +283,7 @@ public static class DeckBuilder
             Station.Build(t, "armory", "THE ARMORY", new Vector3(8 * CELL, 0, sz), 0, d.theme.accent);
             Station.Build(t, "training", "TRAINING", new Vector3(14 * CELL, 0, sz), 0, d.theme.accent);
             Station.Build(t, "med", "MED STATION", new Vector3(20 * CELL, 0, sz), 0, d.theme.accent);
+            Station.Build(t, "comms", "COMMS — JOINT OPS", new Vector3(25 * CELL, 0, sz), 0, d.theme.accent);
         }
 
         // ---- THE SPACE PORT: mouth lattice, the void, the war ----
@@ -384,7 +385,8 @@ public static class DeckBuilder
         {
             var eRoot = new GameObject("enemies");
             eRoot.transform.SetParent(t, false);
-            foreach (var s in d.enemySpawns) Enemy.Spawn(eRoot.transform, s, d.floor);
+            int nid = 0;
+            foreach (var s in d.enemySpawns) Enemy.Spawn(eRoot.transform, s, d.floor, nid++);
         }
         return root;
     }

@@ -58,6 +58,7 @@ public static class Setup
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.unity", true) };
 
         PlayerSettings.companyName = "maxlirio";
+        PlayerSettings.WebGL.template = "PROJECT:CodeYellow"; // carries the PeerJS bridge
         PlayerSettings.productName = "CodeYellow";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
         PlayerSettings.WebGL.decompressionFallback = true; // GitHub Pages sends no Content-Encoding

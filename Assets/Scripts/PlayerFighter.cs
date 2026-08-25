@@ -186,6 +186,7 @@ public class PlayerFighter : MonoBehaviour
             {
                 Game.campaignWon = true;
                 Game.Msg("Wheels down. The planet is free — OPERATION LANDFALL COMPLETE.");
+                Net.SendFlag("won");
             }
             else Game.Msg("Wheels down. E to disembark.");
         }

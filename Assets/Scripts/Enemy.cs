@@ -12,6 +12,9 @@ public class Enemy : MonoBehaviour
     public EnemyDef def;
     public int hp, maxHp, dmg;
     public bool elite;
+    public int floorNo, netId = -1; // stable across clients (same seed, same order)
+    static readonly Dictionary<long, Enemy> byId = new();
+    public static Enemy Find(int floor, int id) { return byId.TryGetValue(floor * 100000L + id, out var e) ? e : null; }
     CharacterController cc;
     Transform body;
     float atkCd, vy, fuse = -1f, flashT, bob;
@@ -19,8 +22,9 @@ public class Enemy : MonoBehaviour
 
     void OnEnable() { Active.Add(this); }
     void OnDisable() { Active.Remove(this); }
+    void OnDestroy() { if (netId >= 0) byId.Remove(floorNo * 100000L + netId); }
 
-    public static Enemy Spawn(Transform parent, DeckGen.SpawnPoint s, int floor)
+    public static Enemy Spawn(Transform parent, DeckGen.SpawnPoint s, int floor, int netId = -1)
     {
         if (!EnemyDef.ALL.TryGetValue(s.type, out var def)) return null;
         var g = new GameObject("enemy_" + s.type);
@@ -29,6 +33,8 @@ public class Enemy : MonoBehaviour
         var e = g.AddComponent<Enemy>();
         e.def = def;
         e.elite = s.elite;
+        e.floorNo = floor; e.netId = netId;
+        if (netId >= 0) byId[floor * 100000L + netId] = e;
         e.maxHp = e.hp = Mathf.RoundToInt(EnemyDef.ScaleHp(def.hp, floor) * (s.elite ? 1.5f : 1f));
         e.dmg = Mathf.RoundToInt(EnemyDef.ScaleDmg(def.dmg, floor) * (s.elite ? 1.2f : 1f));
         float sc = def.scale;
@@ -154,10 +160,25 @@ public class Enemy : MonoBehaviour
         flashT = 0.25f;
         engaged = true;
         if (hp <= 0) Die(true);
+        else if (netId >= 0) Net.SendHit(floorNo, netId, hp);
+    }
+
+    public void RemoteSetHp(int newHp)
+    {
+        if (hp <= 0) return;
+        hp = newHp;
+        flashT = 0.25f; engaged = true;
+        if (hp <= 0) RemoteKill();
+    }
+
+    public void RemoteKill() // your wingmate's kill — no double loot
+    {
+        if (hp > 0) { hp = 0; Destroy(gameObject); }
     }
 
     void Die(bool loot)
     {
+        if (loot && netId >= 0) Net.SendKill(floorNo, netId);
         if (loot)
         {
             int credits = Random.Range(def.goldMin, def.goldMax + 1) * (elite ? 2 : 1);
