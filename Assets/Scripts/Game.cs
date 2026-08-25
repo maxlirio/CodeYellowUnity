@@ -12,6 +12,8 @@ public static class Game
     public static int floor;
     public static PlayerController player;
     public static int credits;
+    public static bool liberated, campaignWon;
+    public static int broodTotal;
     public static string lastMsg = "";
     static float msgT;
 
@@ -34,7 +36,7 @@ public static class Game
     }
     public static RunStats stats = new();
 
-    public static void Reset() { floors.Clear(); floor = 0; credits = 0; stats = new RunStats(); }
+    public static void Reset() { floors.Clear(); floor = 0; credits = 0; stats = new RunStats(); liberated = campaignWon = false; broodTotal = 0; }
 
     public static void AddCredits(int n) { credits += n; }
 

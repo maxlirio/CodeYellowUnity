@@ -14,8 +14,12 @@ public class PlayerFighter : MonoBehaviour
     public bool flying, landed = true, docking;
     public int hull = 100, maxHull = 100;
 
+    public bool outOfBounds;
+    float obT;
+    public float ObCountdown { get { return outOfBounds ? Mathf.Max(0, 8f - obT) : -1f; } }
     float speed, fireCd, dockT;
-    Vector3 dockFrom;
+    Vector3 dockFrom, dockTarget;
+    bool dockAtLZ;
     Quaternion dockFromRot;
     Transform camAnchor;
     PlayerController pilot;
@@ -56,7 +60,7 @@ public class PlayerFighter : MonoBehaviour
         cam.SetParent(pc.transform, false);
         cam.localPosition = new Vector3(0, 1.55f, 0);
         cam.localRotation = Quaternion.identity;
-        pc.transform.position = pad + new Vector3(3.4f, 0.1f, 0);
+        pc.transform.position = transform.position + transform.right * 3.4f + new Vector3(0, 0.1f, 0);
         pc.gameObject.SetActive(true);
         flying = false; landed = true;
     }
@@ -88,8 +92,31 @@ public class PlayerFighter : MonoBehaviour
                 pos.y = Mathf.Clamp(pos.y, 1.4f, 10.5f);
                 pos.x = Mathf.Clamp(pos.x, d.mouthX0 - 2, d.mouthX1 + 2);
             }
-            var mc = new Vector3((d.mouthX0 + d.mouthX1) / 2, 5, d.mouthZ);
-            if (Vector3.Distance(pos, mc) > 520f) pos = mc + (pos - mc).normalized * 520f;
+            pos.y = Mathf.Max(pos.y, DeckGen.PLANET_Y + 1.3f);
+            if (pos.y < -120f)
+            {
+                // low atmosphere: battlefield discipline replaces walls —
+                // warn, count down, then the autopilot drags you back
+                float bf = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(d.lz.x, d.lz.z));
+                outOfBounds = bf > 270f;
+            }
+            else
+            {
+                outOfBounds = false;
+                var mc = new Vector3((d.mouthX0 + d.mouthX1) / 2, 5, d.mouthZ);
+                if (Vector3.Distance(pos, mc) > 560f) pos = mc + (pos - mc).normalized * 560f;
+            }
+            if (outOfBounds)
+            {
+                obT += dt;
+                if (obT > 8f)
+                {
+                    var home = new Vector3(d.lz.x, pos.y, d.lz.z) - pos;
+                    if (home.sqrMagnitude > 1f)
+                        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(home), 130f * dt);
+                }
+            }
+            else obT = 0;
         }
         transform.position = pos;
 
@@ -124,16 +151,20 @@ public class PlayerFighter : MonoBehaviour
     public void StartDock()
     {
         if (docking) return;
+        var d = Game.Data(Game.floor);
+        dockAtLZ = d != null && d.isHangar &&
+            Vector3.Distance(transform.position, d.lz) < Vector3.Distance(transform.position, pad);
+        dockTarget = dockAtLZ ? d.lz + new Vector3(0, 0.15f, 0) : pad;
         docking = true; dockT = 0;
         dockFrom = transform.position;
         dockFromRot = transform.rotation;
-        Game.Msg("Docking assist engaged — hands off.");
+        Game.Msg(dockAtLZ ? "Landing assist engaged — going down." : "Docking assist engaged — hands off.");
     }
 
     void DockTick(float dt)
     {
         dockT += dt / 3.2f;
-        var hover = pad + new Vector3(0, 3.0f, -2.0f);
+        var hover = dockTarget + new Vector3(0, 4.2f, -3.0f);
         if (dockT < 0.7f)
         {
             float k = Mathf.SmoothStep(0, 1, dockT / 0.7f);
@@ -143,14 +174,20 @@ public class PlayerFighter : MonoBehaviour
         else
         {
             float k = Mathf.SmoothStep(0, 1, (dockT - 0.7f) / 0.3f);
-            transform.position = Vector3.Lerp(hover, pad, k);
+            transform.position = Vector3.Lerp(hover, dockTarget, k);
             transform.rotation = Quaternion.identity;
         }
         if (dockT >= 1f)
         {
             docking = false; flying = false; landed = true; speed = 0;
-            transform.position = pad;
-            Game.Msg("Wheels down. E to disembark.");
+            transform.position = dockTarget;
+            if (dockAtLZ) Game.Msg("Wheels down at the LZ — E out. Purge the district.");
+            else if (Game.liberated && !Game.campaignWon)
+            {
+                Game.campaignWon = true;
+                Game.Msg("Wheels down. The planet is free — OPERATION LANDFALL COMPLETE.");
+            }
+            else Game.Msg("Wheels down. E to disembark.");
         }
     }
 

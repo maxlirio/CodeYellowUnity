@@ -13,6 +13,7 @@ public static class DeckGen
     public const int SOLID = 0, FLOOR = 1, STAIRS = 3, RAMP = 6, MOUTH = 7;
     public const float CELL = 4f, PLATFORM_H = 4f;
     public const int HANGAR_FLOOR = 2; // THE SPACE PORT (missions will move it later)
+    public const float PLANET_Y = -300f; // the world below — landfall is ELEVATION, not a mode
 
     public class Hold { public int x, y, w, h, cx, cy; public string role; public bool tall; }
     public struct RampDir { public int dx, dy; }
@@ -40,10 +41,47 @@ public static class DeckGen
         public bool isHangar;
         public float mouthZ, mouthX0, mouthX1; // the wall open to space
         public List<Vector3> fighterPads = new();
+        public Vector3 lz; // landing zone on the planet below
+        public List<Building> buildings = new();
 
         public byte At(int x, int y) { return (x < 0 || y < 0 || x >= w || y >= h) ? (byte)SOLID : cells[y * w + x]; }
         public bool Walkable(int x, int y) { byte c = At(x, y); return c == FLOOR || c == STAIRS || c == RAMP; }
         public Vector3 CellWorld(int x, int y, float yv = 0) { return new Vector3(x * CELL, yv, y * CELL); }
+    }
+    public class Building { public float x, z, w, d, h, yaw; public int kind; }
+
+    static void GeneratePlanet(DeckData d, Rng rng)
+    {
+        float cx = (d.mouthX0 + d.mouthX1) / 2;
+        d.lz = new Vector3(cx, PLANET_Y, d.mouthZ + 190f);
+        // the district: city blocks ringing the LZ, streets between them
+        for (int i = 0; i < 26; i++)
+        {
+            float ang = rng.Next() * Mathf.PI * 2f;
+            float r = 34f + rng.Next() * 110f;
+            float bx = d.lz.x + Mathf.Cos(ang) * r;
+            float bz = d.lz.z + Mathf.Sin(ang) * r * 0.8f;
+            d.buildings.Add(new Building
+            {
+                x = bx, z = bz,
+                w = 8f + rng.Next() * 9f, d = 8f + rng.Next() * 9f,
+                h = 10f + rng.Next() * 26f,
+                yaw = rng.Int(0, 3) * 90f, kind = rng.Int(0, 5),
+            });
+        }
+        // the Brood holds the district
+        string[] brood = { "skitter", "skitter", "spitter", "broodguard" };
+        for (int i = 0; i < 9; i++)
+        {
+            float ang = rng.Next() * Mathf.PI * 2f;
+            float r = 16f + rng.Next() * 70f;
+            d.enemySpawns.Add(new SpawnPoint
+            {
+                type = rng.Pick(brood),
+                x = d.lz.x + Mathf.Cos(ang) * r, z = d.lz.z + Mathf.Sin(ang) * r,
+                y = PLANET_Y, elite = rng.Chance(0.1f),
+            });
+        }
     }
 
     // DECK 0 — THE BRIDGE: the safe command deck. One hand-shaped hall (no
@@ -161,6 +199,8 @@ public static class DeckGen
         }
         for (int r = 0; r < 2; r++)
             d.enemySpawns.Add(new SpawnPoint { type = rng.Pick(pool), x = rooms[1].cx * CELL + r * 2 - 1, z = rooms[1].cy * CELL, y = 0, elite = false });
+
+        GeneratePlanet(d, rng); // the world below the mouth — landfall
         return d;
     }
 

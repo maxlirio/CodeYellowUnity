@@ -11,7 +11,7 @@ public static class DeckBuilder
     const float WALL_H = 12f, CEIL_LOW = 7.2f, CEIL_TALL = 12f;
 
     // edit-mode safe destroy (the Snapshot tool builds decks outside playmode)
-    static void Kill(Object o) { if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
+    public static void Kill(Object o) { if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
 
     static Material baseLit;
     public static Material Mat(Color c, float metal = 0.15f, float smooth = 0.4f)
@@ -349,6 +349,29 @@ public static class DeckBuilder
                 var sim = simGo.AddComponent<WarSim>();
                 sim.center = mouthC + new Vector3(0, 14f, 120f);
                 sim.radius = 170f;
+            }
+
+            // ---- THE PLANET BELOW — landfall is elevation, not a mode ----
+            float PY = DeckGen.PLANET_Y;
+            var lz = d.lz;
+            PlanetKit.BuildTerrain(t, d);
+            Box(t, "lzpad", new Vector3(lz.x, PY + 0.06f, lz.z), new Vector3(17, 0.14f, 17), Mat(new Color(0.34f, 0.36f, 0.4f), 0.4f, 0.4f));
+            var lzRing = Cyl(t, "lzring", lz + new Vector3(0, 0.12f, 0), 9.2f, 0.07f, Glow(new Color(0.31f, 0.91f, 0.88f), 1.8f));
+            Kill(lzRing.GetComponent<CapsuleCollider>());
+            var beacon = Box(t, "lzbeacon", lz + new Vector3(8.2f, 6f, 8.2f), new Vector3(0.3f, 12f, 0.3f), Glow(new Color(0.31f, 0.91f, 0.88f), 2.4f));
+            Kill(beacon.GetComponent<BoxCollider>());
+            foreach (var b in d.buildings)
+            {
+                // an invisible collider box guards each block; PlanetKit dresses it
+                var box = Box(t, "bld", new Vector3(b.x, PY + b.h / 2, b.z), new Vector3(b.w, b.h, b.d), hullM, b.yaw);
+                box.GetComponent<MeshRenderer>().enabled = false;
+                PlanetKit.BuildBuilding(t, b);
+            }
+            if (Application.isPlaying)
+            {
+                int brood = 0;
+                foreach (var s2 in d.enemySpawns) if (s2.y < -100f) brood++;
+                Game.broodTotal = brood;
             }
         }
 

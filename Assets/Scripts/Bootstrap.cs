@@ -9,7 +9,7 @@ public class Bootstrap : MonoBehaviour
     PlayerCombat combat;
     static Texture2D white;
     public static ScreenButton hover; // the station button under the crosshair
-    int stationIdx;
+    int stationIdx, broodLeft = -1;
 
     void Start()
     {
@@ -93,6 +93,32 @@ public class Bootstrap : MonoBehaviour
                 if (Input.GetKeyDown(KeyCode.E)) Lift.Summon(Game.floor + 1);
             }
         }
+        // altitude atmosphere + the landfall objective
+        var hd = Game.Data(Game.floor);
+        if (hd != null && hd.isHangar)
+        {
+            var apos = (PlayerFighter.Current && PlayerFighter.Current.flying)
+                ? PlayerFighter.Current.transform.position
+                : (p ? p.transform.position : Vector3.zero);
+            float k = Mathf.InverseLerp(-70f, -230f, apos.y);
+            if (Camera.main) Camera.main.backgroundColor = Color.Lerp(new Color(0.008f, 0.01f, 0.02f), new Color(0.63f, 0.7f, 0.56f), k);
+            RenderSettings.fogColor = Color.Lerp(hd.theme.fog, new Color(0.58f, 0.64f, 0.5f), k);
+            RenderSettings.fogDensity = Mathf.Lerp(0.0022f, 0.0034f, k);
+
+            if (Game.broodTotal > 0)
+            {
+                int left = 0;
+                foreach (var e in Enemy.Active) if (e.transform.position.y < -100f) left++;
+                broodLeft = left;
+                if (!Game.liberated && left == 0)
+                {
+                    Game.liberated = true;
+                    Game.Msg("DISTRICT LIBERATED — extract and fly home.");
+                }
+            }
+        }
+        else broodLeft = -1;
+
         // probe/dev shortcuts: T = lift lobby, K = near the closest hostile,
         // G = one true aimbot shot (tests the real bolt path headless)
         if ((probeMode || Application.isEditor) && p)
@@ -107,8 +133,9 @@ public class Bootstrap : MonoBehaviour
                 {
                     var ep = e.transform.position;
                     var dir = (p.transform.position - ep).normalized;
-                    var spot = ep + dir * 6f + Vector3.up * 0.1f;
-                    p.Teleport(new Vector3(spot.x, 0.1f, spot.z), Mathf.Atan2(ep.x - spot.x, ep.z - spot.z) * Mathf.Rad2Deg);
+                    var spot = ep + dir * 6f;
+                    // arrive at the TARGET's altitude — the fight may be on the planet
+                    p.Teleport(new Vector3(spot.x, ep.y + 0.1f, spot.z), Mathf.Atan2(ep.x - spot.x, ep.z - spot.z) * Mathf.Rad2Deg);
                 }
             }
             if (Input.GetKeyDown(KeyCode.G))
@@ -119,10 +146,10 @@ public class Bootstrap : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.V)) // straight to the Space Port
             {
                 Game.SetFloor(DeckGen.HANGAR_FLOOR);
-                var hd = Game.Data(DeckGen.HANGAR_FLOOR);
-                if (hd != null && hd.fighterPads.Count > 0)
+                var hd2 = Game.Data(DeckGen.HANGAR_FLOOR);
+                if (hd2 != null && hd2.fighterPads.Count > 0)
                 {
-                    var pad = hd.fighterPads[0];
+                    var pad = hd2.fighterPads[0];
                     p.Teleport(pad + new Vector3(3.2f, 0.1f, -2f), Mathf.Atan2(-3.2f, 2f) * Mathf.Rad2Deg);
                 }
             }
@@ -134,6 +161,32 @@ public class Bootstrap : MonoBehaviour
                 p.Teleport(new Vector3(spot.x, 0.1f, spot.z), st.transform.eulerAngles.y + 180f);
             }
             if (Input.GetKeyDown(KeyCode.C)) Game.AddCredits(100);
+            if (Input.GetKeyDown(KeyCode.J)) // back to the nearest landed fighter
+            {
+                PlayerFighter bestF = null; float bfd = 99999f;
+                foreach (var f in PlayerFighter.All)
+                {
+                    if (!f.landed || f.Occupied) continue;
+                    float fd = Vector3.Distance(p.transform.position, f.transform.position);
+                    if (fd < bfd) { bfd = fd; bestF = f; }
+                }
+                if (bestF)
+                {
+                    var fp = bestF.transform.position;
+                    p.Teleport(fp + new Vector3(3.2f, 0.1f, 0), 270f);
+                }
+            }
+            var cf = PlayerFighter.Current;
+            if (Input.GetKeyDown(KeyCode.L) && cf && cf.flying && hd != null && hd.isHangar)
+            {
+                cf.transform.position = hd.lz + new Vector3(0, 60f, -70f);
+                cf.transform.rotation = Quaternion.LookRotation((hd.lz - cf.transform.position).normalized);
+            }
+            if (Input.GetKeyDown(KeyCode.M) && cf && cf.flying)
+            {
+                cf.transform.position = cf.pad + new Vector3(0, 30f, -55f);
+                cf.transform.rotation = Quaternion.LookRotation((cf.pad - cf.transform.position).normalized);
+            }
             if (Input.GetKeyDown(KeyCode.X)) Game.stats.pts++;
         }
     }
@@ -153,6 +206,34 @@ public class Bootstrap : MonoBehaviour
             GUI.Label(new Rect(Screen.width / 2 - 250, Screen.height - 90, 500, 30), prompt, style);
         }
         GUI.Label(new Rect(Screen.width / 2 - 4, Screen.height / 2 - 8, 10, 16), "·");
+
+        if (Game.floor == DeckGen.HANGAR_FLOOR && !Game.campaignWon)
+        {
+            GUI.color = new Color(0.55f, 1f, 0.75f);
+            string obj = Game.liberated ? "OBJECTIVE: EXTRACT — fly home and dock"
+                : broodLeft > 0 ? "OBJECTIVE: PURGE THE DISTRICT — " + broodLeft + " brood left"
+                : "OBJECTIVE: OPERATION LANDFALL — descend to the LZ";
+            GUI.Label(new Rect(18, 58, 700, 24), obj);
+            GUI.color = Color.white;
+        }
+        var cpf = PlayerFighter.Current;
+        if (cpf && cpf.outOfBounds)
+        {
+            var warn = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 26, fontStyle = FontStyle.Bold };
+            GUI.color = new Color(1f, 0.3f, 0.25f);
+            GUI.Label(new Rect(0, Screen.height * 0.24f, Screen.width, 40), "RETURN TO THE BATTLEFIELD", warn);
+            GUI.Label(new Rect(0, Screen.height * 0.24f + 40, Screen.width, 30), cpf.ObCountdown.ToString("F0"), warn);
+            GUI.color = Color.white;
+        }
+        if (Game.campaignWon)
+        {
+            var big = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 30, fontStyle = FontStyle.Bold };
+            GUI.color = new Color(1f, 0.85f, 0.3f);
+            GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, 44), "OPERATION LANDFALL — COMPLETE", big);
+            var sub = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17 };
+            GUI.Label(new Rect(0, Screen.height * 0.3f + 46, Screen.width, 30), "The planet is free.", sub);
+            GUI.color = Color.white;
+        }
 
         var p = Game.player;
         if (p)
@@ -215,7 +296,8 @@ public class Bootstrap : MonoBehaviour
         var sim = WarSim.ActiveSim;
         var d = Game.Data(Game.floor);
         bool flying = pf && pf.flying;
-        var pos = flying ? pf.transform.position : (Game.player ? Game.player.transform.position : Vector3.zero);
+        // seated (flying OR landed) → report the fighter; afoot → the player
+        var pos = pf ? pf.transform.position : (Game.player ? Game.player.transform.position : Vector3.zero);
         bool inSpace = d != null && d.isHangar && pos.z > d.mouthZ;
         int foeHp = -1;
         if (flying)
@@ -235,6 +317,11 @@ public class Bootstrap : MonoBehaviour
             ",\"warF\":" + (sim ? sim.Alive(0) : -1) +
             ",\"warE\":" + (sim ? sim.Alive(1) : -1) +
             ",\"warKills\":" + (sim ? sim.corpsKills + sim.fleetKills : -1) +
-            ",\"foeHp\":" + foeHp;
+            ",\"foeHp\":" + foeHp +
+            ",\"alt\":" + pos.y.ToString("F0") +
+            ",\"brood\":" + broodLeft +
+            ",\"liberated\":" + (Game.liberated ? "true" : "false") +
+            ",\"won\":" + (Game.campaignWon ? "true" : "false") +
+            ",\"oob\":" + (pf && pf.outOfBounds ? "true" : "false");
     }
 }

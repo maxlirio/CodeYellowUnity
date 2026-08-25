@@ -41,6 +41,10 @@ public class EnemyDef
         D(new EnemyDef { id = "slime", name = "Nanite Mass", hp = 40, dmg = 8, speed = 3.4f, range = 2.0f, xp = 24, goldMin = 5, goldMax = 10, attackTime = 1.0f, aggro = 11, scale = 0.9f, tint = Hex(0x35e8d8) });
         D(new EnemyDef { id = "drake", name = "Plasma Wraith", hp = 90, dmg = 18, speed = 6.0f, range = 10, xp = 70, goldMin = 20, goldMax = 35, attackTime = 1.4f, aggro = 18, scale = 1.3f, fly = true, ranged = true, bolt = Hex(0xff6633), boltSpeed = 22, tint = Hex(0xffc0b0) });
         D(new EnemyDef { id = "glub", name = "Void Drifter", hp = 34, dmg = 11, speed = 4.6f, range = 2.2f, xp = 30, goldMin = 8, goldMax = 14, attackTime = 1.0f, aggro = 15, scale = 0.85f, fly = true, tint = Hex(0xbfd4ff) });
+        // THE BROOD — the occupation on the planet (config.js Brood entries)
+        D(new EnemyDef { id = "skitter", name = "Skitterling", hp = 30, dmg = 9, speed = 6.8f, range = 2.2f, xp = 18, goldMin = 3, goldMax = 8, attackTime = 0.75f, aggro = 14, scale = 0.7f, fly = true, tint = Hex(0x7a5c8f) });
+        D(new EnemyDef { id = "spitter", name = "Bile Spitter", hp = 44, dmg = 12, speed = 4.6f, range = 13, xp = 34, goldMin = 7, goldMax = 14, attackTime = 1.4f, aggro = 15, scale = 1.0f, fly = true, ranged = true, bolt = Hex(0x8aff5c), boltSpeed = 21, tint = Hex(0x6f8f5c) });
+        D(new EnemyDef { id = "broodguard", name = "Broodguard", hp = 120, dmg = 20, speed = 4.4f, range = 2.8f, xp = 60, goldMin = 14, goldMax = 26, attackTime = 1.15f, aggro = 13, scale = 1.6f, tint = Hex(0x8f6c5c) });
     }
 
     // floor pools — port of config.js enemyPool

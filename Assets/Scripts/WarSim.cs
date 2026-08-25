@@ -54,9 +54,10 @@ public class WarFighter : MonoBehaviour
             float d = Vector3.Distance(transform.position, w.transform.position);
             if (d < bd) { bd = d; best = w.transform; }
         }
-        // the hulk's fleet hunts the player's fighter too
+        // the hulk's fleet hunts the player's fighter too — but the war is a
+        // SPACE battle: below the cloud line the planet belongs to the Brood
         var pf = PlayerFighter.Current;
-        if (team == 1 && pf && pf.flying)
+        if (team == 1 && pf && pf.flying && pf.transform.position.y > -80f)
         {
             float d = Vector3.Distance(transform.position, pf.transform.position);
             if (d < bd) best = pf.transform;
