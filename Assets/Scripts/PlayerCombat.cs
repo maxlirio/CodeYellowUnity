@@ -23,7 +23,7 @@ public class PlayerCombat : MonoBehaviour
     public void Fire()
     {
         var cam = pc.Cam.transform;
-        Bolt.Fire(cam.position + cam.forward * 0.6f, cam.forward, boltSpeed, RollDmg(), true, BOLT);
+        Bolt.Fire(cam.position + cam.forward * 0.6f, cam.forward, boltSpeed, RollDmg(), 0, BOLT, transform);
     }
 
     // probe aid: one true shot along the real bolt path at the nearest visible
@@ -35,7 +35,7 @@ public class PlayerCombat : MonoBehaviour
         if (!e) return false;
         var from = pc.Cam.transform.position;
         var aim = (e.transform.position + Vector3.up * 0.9f * e.def.scale) - from;
-        Bolt.Fire(from + aim.normalized * 0.6f, aim, boltSpeed, RollDmg(), true, BOLT);
+        Bolt.Fire(from + aim.normalized * 0.6f, aim, boltSpeed, RollDmg(), 0, BOLT, transform);
         return true;
     }
 

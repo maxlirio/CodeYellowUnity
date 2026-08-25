@@ -49,7 +49,41 @@ public class Bootstrap : MonoBehaviour
             if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.E)) hover.station.Press(hover);
         }
 
-        if (!hover && lobby && p && !Lift.Busy)
+        // fighter seat interactions outrank everything else
+        var pf = PlayerFighter.Current;
+        if (pf)
+        {
+            if (pf.docking) prompt = "DOCKING ASSIST ACTIVE — hands off";
+            else if (pf.landed && pf.Occupied)
+            {
+                prompt = "E — DISEMBARK";
+                if (Input.GetKeyDown(KeyCode.E)) pf.Exit();
+            }
+            else if (pf.flying)
+            {
+                float dpad = Vector3.Distance(pf.transform.position, pf.pad);
+                bool canDock = dpad < 70f || probeMode;
+                if (canDock)
+                {
+                    prompt = "H — ASSISTED DOCKING";
+                    if (Input.GetKeyDown(KeyCode.H)) pf.StartDock();
+                }
+            }
+        }
+        else if (!hover && p && p.gameObject.activeInHierarchy)
+        {
+            foreach (var f in PlayerFighter.All) // walk-up boarding
+            {
+                if (!f.landed || f.Occupied) continue;
+                if (Vector3.Distance(p.transform.position, f.transform.position) < 4.4f)
+                {
+                    prompt = "E — BOARD FIGHTER";
+                    if (Input.GetKeyDown(KeyCode.E)) { f.Board(p); break; }
+                }
+            }
+        }
+
+        if (prompt == "" && !hover && lobby && p && !Lift.Busy)
         {
             var cp = lobby.CallPoint;
             float dx = p.transform.position.x - cp.x, dz = p.transform.position.z - cp.z;
@@ -77,7 +111,21 @@ public class Bootstrap : MonoBehaviour
                     p.Teleport(new Vector3(spot.x, 0.1f, spot.z), Mathf.Atan2(ep.x - spot.x, ep.z - spot.z) * Mathf.Rad2Deg);
                 }
             }
-            if (Input.GetKeyDown(KeyCode.G)) combat.FireAtNearest();
+            if (Input.GetKeyDown(KeyCode.G))
+            {
+                if (PlayerFighter.Current && PlayerFighter.Current.flying) PlayerFighter.Current.FireAtNearestFoe();
+                else combat.FireAtNearest();
+            }
+            if (Input.GetKeyDown(KeyCode.V)) // straight to the Space Port
+            {
+                Game.SetFloor(DeckGen.HANGAR_FLOOR);
+                var hd = Game.Data(DeckGen.HANGAR_FLOOR);
+                if (hd != null && hd.fighterPads.Count > 0)
+                {
+                    var pad = hd.fighterPads[0];
+                    p.Teleport(pad + new Vector3(3.2f, 0.1f, -2f), Mathf.Atan2(-3.2f, 2f) * Mathf.Rad2Deg);
+                }
+            }
             if (Input.GetKeyDown(KeyCode.B) && Station.All.Count > 0) // cycle station screens
             {
                 var st = Station.All[stationIdx++ % Station.All.Count];
@@ -156,7 +204,37 @@ public class Bootstrap : MonoBehaviour
             ",\"xp\":" + Game.stats.xp + ",\"level\":" + Game.stats.level +
             ",\"pts\":" + Game.stats.pts + ",\"ranks\":" + Game.stats.RanksTotal +
             ",\"hover\":\"" + (hover ? hover.id : "") + "\"" +
+            SpaceProbe() +
             ",\"fps\":" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") +
             ",\"t\":" + Time.time.ToString("F1") + "}");
+    }
+
+    string SpaceProbe()
+    {
+        var pf = PlayerFighter.Current;
+        var sim = WarSim.ActiveSim;
+        var d = Game.Data(Game.floor);
+        bool flying = pf && pf.flying;
+        var pos = flying ? pf.transform.position : (Game.player ? Game.player.transform.position : Vector3.zero);
+        bool inSpace = d != null && d.isHangar && pos.z > d.mouthZ;
+        int foeHp = -1;
+        if (flying)
+        {
+            float bd = 9999f;
+            foreach (var w in WarFighter.Active)
+                if (w.team == 1 && w.hp > 0)
+                {
+                    float dd = Vector3.Distance(pf.transform.position, w.transform.position);
+                    if (dd < bd) { bd = dd; foeHp = w.hp; }
+                }
+        }
+        return ",\"flying\":" + (flying ? "true" : "false") +
+            ",\"docked\":" + (pf && pf.landed ? "true" : "false") +
+            ",\"fhull\":" + (pf ? pf.hull : -1) +
+            ",\"inSpace\":" + (inSpace ? "true" : "false") +
+            ",\"warF\":" + (sim ? sim.Alive(0) : -1) +
+            ",\"warE\":" + (sim ? sim.Alive(1) : -1) +
+            ",\"warKills\":" + (sim ? sim.corpsKills + sim.fleetKills : -1) +
+            ",\"foeHp\":" + foeHp;
     }
 }

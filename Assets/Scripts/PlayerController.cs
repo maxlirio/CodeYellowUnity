@@ -40,6 +40,9 @@ public class PlayerController : MonoBehaviour
         cam.transform.SetParent(transform, false);
         cam.transform.localPosition = new Vector3(0, 1.55f, 0);
         cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 900f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = Color.black;
         cam.gameObject.AddComponent<AudioListener>();
         freeLook = Application.absoluteURL.Contains("probe=1");
     }

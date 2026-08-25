@@ -285,6 +285,73 @@ public static class DeckBuilder
             Station.Build(t, "med", "MED STATION", new Vector3(20 * CELL, 0, sz), 0, d.theme.accent);
         }
 
+        // ---- THE SPACE PORT: mouth lattice, the void, the war ----
+        if (d.isHangar)
+        {
+            float mx0 = d.mouthX0, mx1 = d.mouthX1, mz = d.mouthZ;
+            var mouthC = new Vector3((mx0 + mx1) / 2, 5f, mz);
+            var latM = Glow(d.theme.accent, 1.1f);
+            for (float x = mx0; x <= mx1; x += 4f)
+            {
+                var s = Box(t, "lat_v", new Vector3(x, CEIL_TALL / 2, mz), new Vector3(0.07f, CEIL_TALL, 0.07f), latM);
+                Kill(s.GetComponent<BoxCollider>()); // you FLY through the field
+            }
+            for (float y = 1.5f; y < CEIL_TALL; y += 3f)
+            {
+                var s = Box(t, "lat_h", new Vector3((mx0 + mx1) / 2, y, mz), new Vector3(mx1 - mx0, 0.06f, 0.06f), latM);
+                Kill(s.GetComponent<BoxCollider>());
+            }
+            // knee-high sill keeps boots out of the vacuum; fighters clear it
+            var sill = Box(t, "mouthsill", new Vector3((mx0 + mx1) / 2, 0.6f, mz), new Vector3(mx1 - mx0, 1.2f, 0.35f), hullM);
+            sill.GetComponent<MeshRenderer>().enabled = false;
+            // exterior hull plates framing the mouth (the ship seen from space)
+            Box(t, "hull_top", new Vector3((mx0 + mx1) / 2, CEIL_TALL + 3f, mz + 0.8f), new Vector3(mx1 - mx0 + 24, 6f, 1.6f), hullM);
+            Box(t, "hull_left", new Vector3(mx0 - 6f, CEIL_TALL / 2 + 1, mz + 0.8f), new Vector3(12f, CEIL_TALL + 8, 1.6f), hullM);
+            Box(t, "hull_right", new Vector3(mx1 + 6f, CEIL_TALL / 2 + 1, mz + 0.8f), new Vector3(12f, CEIL_TALL + 8, 1.6f), hullM);
+            Box(t, "hull_under", new Vector3((mx0 + mx1) / 2, -2.2f, mz + 0.8f), new Vector3(mx1 - mx0 + 24, 4f, 1.6f), hullM);
+
+            // the stars — a deterministic shell of them beyond the mouth
+            var srng = new Rng(Game.SEED + ":stars");
+            var space = new GameObject("space");
+            space.transform.SetParent(t, false);
+            var starM = Glow(new Color(0.92f, 0.95f, 1f), 1.8f);
+            for (int i = 0; i < 240; i++)
+            {
+                var dir = new Vector3(srng.Next() * 2 - 1, srng.Next() * 2 - 1, srng.Next()).normalized;
+                float r = 260f + srng.Next() * 240f;
+                var star = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Kill(star.GetComponent<SphereCollider>());
+                star.name = "star";
+                star.transform.SetParent(space.transform, false);
+                star.transform.position = mouthC + dir * r;
+                star.transform.localScale = Vector3.one * (0.7f + srng.Next() * 1.1f);
+                star.GetComponent<Renderer>().sharedMaterial = starM;
+            }
+
+            // the fighter row: pad rings + boardable birds, noses at the mouth
+            foreach (var pad in d.fighterPads)
+            {
+                var ring = Cyl(t, "padring", pad + new Vector3(0, 0.02f, 0), 2.2f, 0.06f, Glow(d.theme.accent, 1.5f));
+                Kill(ring.GetComponent<CapsuleCollider>());
+                var fgo = new GameObject("fighter");
+                fgo.transform.SetParent(t, false);
+                fgo.transform.position = pad;
+                FighterKit.BuildVisual(fgo.transform, d.theme.accent);
+                var pf = fgo.AddComponent<PlayerFighter>();
+                pf.pad = pad;
+            }
+
+            // the war, already underway out there
+            if (Application.isPlaying)
+            {
+                var simGo = new GameObject("warsim");
+                simGo.transform.SetParent(t, false);
+                var sim = simGo.AddComponent<WarSim>();
+                sim.center = mouthC + new Vector3(0, 14f, 120f);
+                sim.radius = 170f;
+            }
+        }
+
         // ---- THE GRAV LIFT LOBBY (port of the dungeon.js walk-in cab) ----
         var lobby = BuildLiftLobby(t, d, accentGlow);
         root.AddComponent<DeckRoot>().lobby = lobby;

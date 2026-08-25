@@ -93,7 +93,12 @@ public static class Game
         RenderSettings.ambientEquatorColor = t.amb * 0.85f;
         RenderSettings.ambientGroundColor = t.fog * 3.5f;
         DynamicGI.UpdateEnvironment(); // runtime ambient edits don't apply without this
-        if (Camera.main) Camera.main.backgroundColor = t.fog;
+        if (Camera.main)
+        {
+            // no skybox anywhere aboard — the void is black, interiors clear to fog
+            Camera.main.clearFlags = CameraClearFlags.SolidColor;
+            Camera.main.backgroundColor = t.id == "port" ? new Color(0.008f, 0.01f, 0.02f) : t.fog;
+        }
     }
 
     public static void Msg(string s) { lastMsg = s; msgT = Time.time; }

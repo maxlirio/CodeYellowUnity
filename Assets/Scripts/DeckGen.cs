@@ -10,8 +10,9 @@ using UnityEngine;
 // Enemies/loot/traps/boardships come in later phases.
 public static class DeckGen
 {
-    public const int SOLID = 0, FLOOR = 1, STAIRS = 3, RAMP = 6;
+    public const int SOLID = 0, FLOOR = 1, STAIRS = 3, RAMP = 6, MOUTH = 7;
     public const float CELL = 4f, PLATFORM_H = 4f;
+    public const int HANGAR_FLOOR = 2; // THE SPACE PORT (missions will move it later)
 
     public class Hold { public int x, y, w, h, cx, cy; public string role; public bool tall; }
     public struct RampDir { public int dx, dy; }
@@ -36,6 +37,9 @@ public static class DeckGen
         public Vector2Int stairsCell, portalDir;
         public DeckTheme theme;
         public List<SpawnPoint> enemySpawns = new();
+        public bool isHangar;
+        public float mouthZ, mouthX0, mouthX1; // the wall open to space
+        public List<Vector3> fighterPads = new();
 
         public byte At(int x, int y) { return (x < 0 || y < 0 || x >= w || y >= h) ? (byte)SOLID : cells[y * w + x]; }
         public bool Walkable(int x, int y) { byte c = At(x, y); return c == FLOOR || c == STAIRS || c == RAMP; }
@@ -64,9 +68,106 @@ public static class DeckGen
         return d;
     }
 
+    // THE SPACE PORT — the hangar deck (ship.js hangarMode): service rooms
+    // forward, one vast bay aft, and the WHOLE south wall open to space. A
+    // force lattice holds the air in; the war outside shows through it.
+    public static DeckData GenerateHangar(string seedStr)
+    {
+        var rng = new Rng(seedStr + ":deck:" + HANGAR_FLOOR);
+        int w = 42, h = 34;
+        var theme = new DeckTheme
+        {
+            id = "port", name = "The Space Port",
+            fog = new Color(0.04f, 0.055f, 0.075f), density = 0.0012f, // thin — the war must read at range
+            hemi = new Color(0.9f, 0.98f, 0.99f), amb = new Color(0.62f, 0.77f, 0.79f),
+            accent = new Color(0.18f, 0.84f, 0.78f),
+        };
+        var d = new DeckData { floor = HANGAR_FLOOR, w = w, h = h, theme = theme, isHangar = true };
+        d.cells = new byte[w * h];
+        d.elev = new byte[w * h];
+        d.tall = new byte[w * h];
+        int IdxOf(int x, int y) => y * w + x;
+
+        var rooms = new[]
+        {
+            new Hold { x = 1, y = 1, w = 12, h = 8 },
+            new Hold { x = 16, y = 1, w = 12, h = 8 },
+            new Hold { x = 31, y = 1, w = w - 32, h = 8 },
+            new Hold { x = 1, y = 12, w = w - 2, h = h - 13, role = "bay", tall = true }, // THE HANGAR
+        };
+        foreach (var l in rooms)
+        {
+            l.cx = l.x + l.w / 2; l.cy = l.y + l.h / 2;
+            if (l.role == null) l.role = "service";
+            for (int y = l.y; y < l.y + l.h; y++)
+                for (int x = l.x; x < l.x + l.w; x++)
+                {
+                    d.cells[IdxOf(x, y)] = FLOOR;
+                    if (l.role == "bay") d.tall[IdxOf(x, y)] = 1;
+                }
+        }
+        d.holds = new List<Hold>(rooms);
+        // wide breaches from each service room down into the bay
+        foreach (var l in rooms)
+        {
+            if (l.role == "bay") continue;
+            for (int y = 9; y < 12; y++)
+                for (int x = l.cx - 2; x <= l.cx + 2; x++)
+                    d.cells[IdxOf(x, y)] = FLOOR;
+        }
+
+        var bay = rooms[3];
+        // the fighter row, noses at the mouth
+        const int n = 4;
+        int rowCy = bay.y + bay.h / 2 + 3;
+        int step = (bay.w - 6) / n;
+        var occupied = new HashSet<int>();
+        for (int i = 0; i < n; i++)
+        {
+            int cx = bay.x + 3 + step / 2 + i * step;
+            d.fighterPads.Add(new Vector3(cx * CELL, 0, rowCy * CELL));
+            for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++) occupied.Add(IdxOf(cx + dx, rowCy + dy));
+        }
+        // crates as scattered cover in the bay's north half + service rooms
+        for (int i = 0; i < 10; i++)
+        {
+            int x = bay.x + 1 + rng.Int(0, bay.w - 3), y = bay.y + 1 + rng.Int(0, bay.h / 2 - 2);
+            if (occupied.Contains(IdxOf(x, y))) continue;
+            d.decor.Add(new Decor { kind = "crate", x = x * CELL, z = y * CELL, w = 3.1f, d = 3.1f, h = rng.Chance(0.3f) ? 2f : 1.3f, yaw = rng.Int(0, 3) * 90f });
+            occupied.Add(IdxOf(x, y));
+        }
+
+        // THE MOUTH: the bay's whole south wall opens onto space
+        int my = h - 1;
+        for (int x = bay.x + 2; x < bay.x + bay.w - 2; x++) d.cells[IdxOf(x, my)] = MOUTH;
+        d.mouthZ = my * CELL - CELL / 2;
+        d.mouthX0 = (bay.x + 2) * CELL - CELL / 2;
+        d.mouthX1 = (bay.x + bay.w - 2) * CELL - CELL / 2;
+
+        // spawn in the west service room; the lift in the east one
+        d.spawn = new Vector2(rooms[0].cx * CELL, rooms[0].cy * CELL);
+        d.spawnYawDeg = 180f;
+        d.stairsCell = new Vector2Int(rooms[2].cx, 1);
+        d.cells[IdxOf(rooms[2].cx, 1)] = STAIRS;
+        d.portalDir = new Vector2Int(0, -1);
+
+        // a boarding party holds the deck (pool of floor 2)
+        var pool = EnemyDef.Pool(HANGAR_FLOOR);
+        for (int i = 0; i < 6; i++)
+        {
+            int x = bay.x + 2 + rng.Int(0, bay.w - 5), y = bay.y + 1 + rng.Int(0, bay.h - 3);
+            if (occupied.Contains(IdxOf(x, y))) continue;
+            d.enemySpawns.Add(new SpawnPoint { type = rng.Pick(pool), x = x * CELL, z = y * CELL, y = 0, elite = rng.Chance(0.09f) });
+        }
+        for (int r = 0; r < 2; r++)
+            d.enemySpawns.Add(new SpawnPoint { type = rng.Pick(pool), x = rooms[1].cx * CELL + r * 2 - 1, z = rooms[1].cy * CELL, y = 0, elite = false });
+        return d;
+    }
+
     public static DeckData Generate(string seedStr, int floor)
     {
         if (floor == 0) return GenerateBridge();
+        if (floor == HANGAR_FLOOR) return GenerateHangar(seedStr);
         var rng = new Rng(seedStr + ":deck:" + floor);
         int w = 42 + rng.Int(0, 4);
         int h = 34 + rng.Int(0, 4);

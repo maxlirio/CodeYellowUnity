@@ -61,6 +61,8 @@ public class Enemy : MonoBehaviour
         atkCd -= dt;
         if (flashT > 0) { flashT -= dt; body.localScale = Vector3.one * (1f + flashT * 0.5f); }
 
+        if (!p.gameObject.activeInHierarchy) { Idle(dt); return; } // the pilot's aboard a fighter
+
         var pp = p.transform.position;
         var pos = transform.position;
         float dist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(pp.x, pp.z));
@@ -100,7 +102,7 @@ public class Enemy : MonoBehaviour
                 atkCd = def.attackTime;
                 var muzzle = pos + new Vector3(0, 1.2f * def.scale, 0);
                 var aim = (pp + new Vector3(0, 1.1f, 0)) - muzzle;
-                Bolt.Fire(muzzle + aim.normalized * 0.6f, aim, def.boltSpeed, dmg, false, def.bolt);
+                Bolt.Fire(muzzle + aim.normalized * 0.6f, aim, def.boltSpeed, dmg, 1, def.bolt, transform);
             }
         }
         else if (dist <= def.range + 0.3f)
