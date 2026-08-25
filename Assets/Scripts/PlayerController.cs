@@ -5,7 +5,9 @@ using UnityEngine;
 // WASD + mouse look + jump, CharacterController collision, grav beam lift.
 public class PlayerController : MonoBehaviour
 {
-    public float speed = 6f, jumpSpeed = 5.5f, gravity = 18f, lookSens = 1.6f;
+    public float speed = 8.8f, jumpSpeed = 5.5f, gravity = 18f, lookSens = 1.6f;
+    public int hp = 115, maxHp = 115;
+    public float lastHitTime = -99f;
 
     CharacterController cc;
     Camera cam;
@@ -13,6 +15,20 @@ public class PlayerController : MonoBehaviour
     bool freeLook; // ?probe=1 — headless Chrome can't pointer-lock
 
     public bool Grounded { get { return cc && cc.isGrounded; } }
+    public Camera Cam { get { return cam; } }
+    public bool FreeLook { get { return freeLook; } }
+
+    public void TakeDamage(int amount)
+    {
+        hp -= amount;
+        lastHitTime = Time.time;
+        if (hp > 0) return;
+        // downed — reprinted at the deck's hull breach
+        hp = maxHp;
+        var d = Game.Data(Game.floor);
+        if (d != null) Teleport(new Vector3(d.spawn.x, 0.1f, d.spawn.y), d.spawnYawDeg);
+        Game.Msg("You were downed — reprinted at the breach.");
+    }
 
     void Awake()
     {

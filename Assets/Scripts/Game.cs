@@ -11,10 +11,13 @@ public static class Game
     static readonly Dictionary<int, FloorState> floors = new();
     public static int floor = 1;
     public static PlayerController player;
+    public static int credits;
     public static string lastMsg = "";
     static float msgT;
 
-    public static void Reset() { floors.Clear(); floor = 1; }
+    public static void Reset() { floors.Clear(); floor = 1; credits = 0; }
+
+    public static void AddCredits(int n) { credits += n; }
 
     public static DeckGen.DeckData Data(int n) { return floors.TryGetValue(n, out var f) ? f.data : null; }
 

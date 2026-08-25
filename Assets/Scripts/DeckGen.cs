@@ -21,6 +21,7 @@ public static class DeckGen
         public bool stacked, lit; public int tone;
     }
     public class Platform { public List<Vector2Int> cells = new(); public List<Vector2Int> rampCells = new(); }
+    public class SpawnPoint { public string type; public float x, z, y; public bool elite; }
 
     public class DeckData
     {
@@ -34,6 +35,7 @@ public static class DeckGen
         public Vector2 spawn; public float spawnYawDeg;
         public Vector2Int stairsCell, portalDir;
         public DeckTheme theme;
+        public List<SpawnPoint> enemySpawns = new();
 
         public byte At(int x, int y) { return (x < 0 || y < 0 || x >= w || y >= h) ? (byte)SOLID : cells[y * w + x]; }
         public bool Walkable(int x, int y) { byte c = At(x, y); return c == FLOOR || c == STAIRS || c == RAMP; }
@@ -530,6 +532,54 @@ public static class DeckGen
         Set(portal.x, portal.y, STAIRS);
         d.stairsCell = new Vector2Int(portal.x, portal.y);
         d.portalDir = new Vector2Int(portal.dx, portal.dy);
+
+        // ---- enemy spawns (port of ship.js: role-sized packs per hold,
+        //      archers on the catwalks, trios spawn two extra members) ----
+        var pool = EnemyDef.Pool(floor);
+        float eChance = EnemyDef.EliteChance(floor);
+        float floorScale = floor == 1 ? 0.55f : floor == 2 ? 0.8f : 1f;
+        int BaseFor(Hold l) => Mathf.RoundToInt((l.role switch
+        {
+            "hangar" => rng.Int(4, 7),
+            "cargo" => rng.Int(3, 5),
+            "machine" => rng.Int(2, 4),
+            _ => rng.Int(2, 3),
+        }) * floorScale);
+        foreach (var l in holds)
+        {
+            if (l == spawnHold) continue;
+            int n = BaseFor(l);
+            for (int i = 0; i < n; i++)
+                for (int tries = 0; tries < 8; tries++)
+                {
+                    int x = rng.Int(l.x, l.x + l.w - 1), y = rng.Int(l.y, l.y + l.h - 1);
+                    if (At(x, y) != FLOOR || elev[IdxOf(x, y)] != 0 || occupied.Contains(IdxOf(x, y))) continue;
+                    d.enemySpawns.Add(new SpawnPoint { type = rng.Pick(pool), x = x * CELL + rng.Next() * 2 - 1, z = y * CELL + rng.Next() * 2 - 1, y = 0, elite = rng.Chance(eChance) });
+                    break;
+                }
+        }
+        foreach (var p in d.platforms) // overwatch on the catwalks
+        {
+            if (p.cells.Count == 0) continue;
+            int nA = rng.Int(1, 2);
+            for (int i = 0; i < nA; i++)
+            {
+                var c = rng.Pick(p.cells);
+                d.enemySpawns.Add(new SpawnPoint { type = rng.Pick(EnemyDef.ARCHERS), x = c.x * CELL, z = c.y * CELL, y = PLATFORM_H, elite = rng.Chance(eChance + 0.06f) });
+            }
+        }
+        var packs = new List<SpawnPoint>();
+        foreach (var s in d.enemySpawns)
+        {
+            if (!EnemyDef.ALL.TryGetValue(s.type, out var def) || !def.trio) continue;
+            for (int i = 0; i < 2; i++)
+            {
+                float px2 = s.x + rng.Next() * 3 - 1.5f, pz2 = s.z + rng.Next() * 3 - 1.5f;
+                bool ok = At(Mathf.RoundToInt(px2 / CELL), Mathf.RoundToInt(pz2 / CELL)) != SOLID;
+                packs.Add(new SpawnPoint { type = s.type, x = ok ? px2 : s.x, z = ok ? pz2 : s.z, y = s.y, elite = false });
+            }
+        }
+        d.enemySpawns.AddRange(packs);
         return d;
     }
 }

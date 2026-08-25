@@ -274,6 +274,14 @@ public static class DeckBuilder
         // ---- THE GRAV LIFT LOBBY (port of the dungeon.js walk-in cab) ----
         var lobby = BuildLiftLobby(t, d, accentGlow);
         root.AddComponent<DeckRoot>().lobby = lobby;
+
+        // ---- the deck's hostiles (runtime only — Snapshot stays lifeless) ----
+        if (Application.isPlaying)
+        {
+            var eRoot = new GameObject("enemies");
+            eRoot.transform.SetParent(t, false);
+            foreach (var s in d.enemySpawns) Enemy.Spawn(eRoot.transform, s, d.floor);
+        }
         return root;
     }
 
