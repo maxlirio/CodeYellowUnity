@@ -9,15 +9,47 @@ public static class Game
 
     class FloorState { public DeckGen.DeckData data; public GameObject root; }
     static readonly Dictionary<int, FloorState> floors = new();
-    public static int floor = 1;
+    public static int floor;
     public static PlayerController player;
     public static int credits;
     public static string lastMsg = "";
     static float msgT;
 
-    public static void Reset() { floors.Clear(); floor = 1; credits = 0; }
+    // the run's meta — skills, purchases, progression (ports config.js SKILLS
+    // / SHOP_ITEMS effects and XP_FOR_LEVEL)
+    public class RunStats
+    {
+        public readonly Dictionary<string, int> ranks = new();
+        public readonly Dictionary<string, int> buys = new();
+        public int stims, xp, level = 1, pts, atkBonus, hpBonus;
+        public int Rank(string id) { return ranks.TryGetValue(id, out var r) ? r : 0; }
+        public int Bought(string id) { return buys.TryGetValue(id, out var b) ? b : 0; }
+        public int MaxHp { get { return 115 + hpBonus + Rank("frame") * 22; } }
+        public float Speed { get { return 8.8f + Rank("servos") * 0.5f; } }
+        public float Crit { get { return 0.1f + Rank("optics") * 0.06f; } }
+        public float DmgMult { get { return 1f + Rank("drills") * 0.09f; } }
+        public float DamageReduction { get { return Rank("plating") * 0.08f; } }
+        public float Regen { get { return Rank("nanorepair") * 0.5f; } }
+        public int RanksTotal { get { int n = 0; foreach (var r in ranks.Values) n += r; return n; } }
+    }
+    public static RunStats stats = new();
+
+    public static void Reset() { floors.Clear(); floor = 0; credits = 0; stats = new RunStats(); }
 
     public static void AddCredits(int n) { credits += n; }
+
+    public static int XpFor(int lv) { return Mathf.RoundToInt(45f * Mathf.Pow(lv, 1.35f)); }
+    public static void AddXp(int n)
+    {
+        stats.xp += n;
+        while (stats.xp >= XpFor(stats.level))
+        {
+            stats.xp -= XpFor(stats.level);
+            stats.level++;
+            stats.pts++;
+            Msg("LEVEL " + stats.level + " — +1 training point");
+        }
+    }
 
     public static DeckGen.DeckData Data(int n) { return floors.TryGetValue(n, out var f) ? f.data : null; }
 

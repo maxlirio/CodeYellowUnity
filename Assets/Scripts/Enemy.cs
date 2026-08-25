@@ -160,6 +160,7 @@ public class Enemy : MonoBehaviour
         {
             int credits = Random.Range(def.goldMin, def.goldMax + 1) * (elite ? 2 : 1);
             Game.AddCredits(credits);
+            Game.AddXp(def.xp * (elite ? 2 : 1));
             Game.Msg((elite ? "Elite " : "") + def.name + " down  +" + credits + "c");
         }
         Destroy(gameObject);

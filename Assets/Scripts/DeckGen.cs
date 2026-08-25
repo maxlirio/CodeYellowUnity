@@ -42,8 +42,31 @@ public static class DeckGen
         public Vector3 CellWorld(int x, int y, float yv = 0) { return new Vector3(x * CELL, yv, y * CELL); }
     }
 
+    // DECK 0 — THE BRIDGE: the safe command deck. One hand-shaped hall (no
+    // BSP, no hostiles): stations along the south wall, the void beyond the
+    // north windows, the grav lift down on the east wall.
+    public static DeckData GenerateBridge()
+    {
+        int w = 28, h = 14;
+        var d = new DeckData { floor = 0, w = w, h = h, theme = DeckTheme.For(8) }; // command palette
+        d.cells = new byte[w * h];
+        d.elev = new byte[w * h];
+        d.tall = new byte[w * h];
+        for (int y = 1; y < h - 1; y++)
+            for (int x = 1; x < w - 1; x++)
+                d.cells[y * w + x] = FLOOR;
+        d.holds = new List<Hold> { new Hold { x = 1, y = 1, w = w - 2, h = h - 2, cx = w / 2, cy = h / 2, role = "bridge" } };
+        d.stairsCell = new Vector2Int(w - 2, h / 2);
+        d.cells[(h / 2) * w + (w - 2)] = STAIRS;
+        d.portalDir = new Vector2Int(1, 0);
+        d.spawn = new Vector2(4 * CELL, (h / 2) * CELL);
+        d.spawnYawDeg = 90f;
+        return d;
+    }
+
     public static DeckData Generate(string seedStr, int floor)
     {
+        if (floor == 0) return GenerateBridge();
         var rng = new Rng(seedStr + ":deck:" + floor);
         int w = 42 + rng.Int(0, 4);
         int h = 34 + rng.Int(0, 4);

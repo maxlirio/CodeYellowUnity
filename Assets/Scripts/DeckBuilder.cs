@@ -271,6 +271,20 @@ public static class DeckBuilder
             Kill(strip.GetComponent<BoxCollider>());
         }
 
+        // ---- THE BRIDGE (deck 0): void windows north, stations south ----
+        if (d.floor == 0)
+        {
+            float innerZ = (h - 2) * CELL + CELL / 2 - 0.2f; // north wall inner face
+            var voidM = Glow(new Color(0.05f, 0.09f, 0.16f), 0.9f);
+            var win = Box(t, "voidwindow", new Vector3(w * CELL / 2 - CELL, 3.2f, innerZ), new Vector3((w - 6) * CELL, 3.2f, 0.1f), voidM);
+            Kill(win.GetComponent<BoxCollider>());
+            Box(t, "winsill", new Vector3(w * CELL / 2 - CELL, 1.35f, innerZ - 0.15f), new Vector3((w - 6) * CELL, 0.25f, 0.3f), Mat(new Color(0.3f, 0.33f, 0.38f), 0.5f, 0.5f));
+            float sz = 1 * CELL - CELL / 2 + 0.45f; // south wall inner face
+            Station.Build(t, "armory", "THE ARMORY", new Vector3(8 * CELL, 0, sz), 0, d.theme.accent);
+            Station.Build(t, "training", "TRAINING", new Vector3(14 * CELL, 0, sz), 0, d.theme.accent);
+            Station.Build(t, "med", "MED STATION", new Vector3(20 * CELL, 0, sz), 0, d.theme.accent);
+        }
+
         // ---- THE GRAV LIFT LOBBY (port of the dungeon.js walk-in cab) ----
         var lobby = BuildLiftLobby(t, d, accentGlow);
         root.AddComponent<DeckRoot>().lobby = lobby;
@@ -332,8 +346,9 @@ public static class DeckBuilder
         lobby.doorR = doorR.transform;
         lobby.floor = d.floor;
         lobby.outYawDeg = Mathf.Atan2(-px, -pz) * Mathf.Rad2Deg;
+        // ticker forward must point AWAY from the cab's occupant to read true
         lobby.ticker = MakeText(lob.transform, "DECK " + d.floor, d.theme.accent,
-            new Vector3(0, 2.5f, 2.88f), Quaternion.Euler(0, 180, 0), 0.55f);
+            new Vector3(0, 2.5f, 2.88f), Quaternion.identity, 0.55f);
         MakeText(lob.transform, "GRAV LIFT", d.theme.accent,
             new Vector3(0, 3.75f, -0.46f), Quaternion.identity, 0.62f);
         var plG = new GameObject("liftlight");

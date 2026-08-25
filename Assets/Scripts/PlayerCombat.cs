@@ -15,6 +15,7 @@ public class PlayerCombat : MonoBehaviour
     void Update()
     {
         cd -= Time.deltaTime;
+        if (Bootstrap.hover) return; // aiming at a screen never falls through to the gun
         bool canAim = Cursor.lockState == CursorLockMode.Locked || Application.isEditor || pc.FreeLook;
         if (canAim && Input.GetMouseButton(0) && cd <= 0) { cd = cadence; Fire(); }
     }
@@ -57,5 +58,10 @@ public class PlayerCombat : MonoBehaviour
         return best;
     }
 
-    int RollDmg() { return Random.value < critChance ? dmg * 2 : dmg; }
+    int RollDmg()
+    {
+        var s = Game.stats;
+        int baseDmg = Mathf.RoundToInt((dmg + s.atkBonus) * s.DmgMult);
+        return Random.value < s.Crit ? baseDmg * 2 : baseDmg;
+    }
 }

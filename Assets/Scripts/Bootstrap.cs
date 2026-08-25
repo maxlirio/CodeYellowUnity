@@ -8,19 +8,21 @@ public class Bootstrap : MonoBehaviour
     bool probeMode;
     PlayerCombat combat;
     static Texture2D white;
+    public static ScreenButton hover; // the station button under the crosshair
+    int stationIdx;
 
     void Start()
     {
         probeMode = Application.absoluteURL.Contains("probe=1");
         Game.Reset();
-        Game.SetFloor(1);
-        var d = Game.Data(1);
+        Game.SetFloor(0); // the run starts on the BRIDGE
+        var d = Game.Data(0);
         var player = new GameObject("player");
         var pc = player.AddComponent<PlayerController>();
         combat = player.AddComponent<PlayerCombat>();
         Game.player = pc;
         pc.Teleport(new Vector3(d.spawn.x, 0.1f, d.spawn.y), d.spawnYawDeg);
-        Game.Msg("Boarding action — clear the deck, find the grav lift.");
+        Game.Msg("The bridge. Gear up at the stations — the grav lift goes DOWN.");
         InvokeRepeating(nameof(PushProbe), 0.5f, 0.5f);
     }
 
@@ -30,7 +32,24 @@ public class Bootstrap : MonoBehaviour
         prompt = "";
         var lobby = Game.Lobby;
         var p = Game.player;
-        if (lobby && p && !Lift.Busy)
+
+        // crosshair-as-pointer over station screens (the touchscreens.js idea)
+        ScreenButton newHover = null;
+        if (p && Physics.Raycast(p.Cam.transform.position, p.Cam.transform.forward, out var shit, 4.2f))
+            newHover = shit.collider.GetComponent<ScreenButton>();
+        if (newHover != hover)
+        {
+            if (hover) hover.SetHot(false);
+            hover = newHover;
+            if (hover) hover.SetHot(true);
+        }
+        if (hover)
+        {
+            prompt = "CLICK / E — " + hover.label.text;
+            if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.E)) hover.station.Press(hover);
+        }
+
+        if (!hover && lobby && p && !Lift.Busy)
         {
             var cp = lobby.CallPoint;
             float dx = p.transform.position.x - cp.x, dz = p.transform.position.z - cp.z;
@@ -59,6 +78,15 @@ public class Bootstrap : MonoBehaviour
                 }
             }
             if (Input.GetKeyDown(KeyCode.G)) combat.FireAtNearest();
+            if (Input.GetKeyDown(KeyCode.B) && Station.All.Count > 0) // cycle station screens
+            {
+                var st = Station.All[stationIdx++ % Station.All.Count];
+                var fwd = st.transform.forward;
+                var spot = st.transform.position + fwd * 2.3f;
+                p.Teleport(new Vector3(spot.x, 0.1f, spot.z), st.transform.eulerAngles.y + 180f);
+            }
+            if (Input.GetKeyDown(KeyCode.C)) Game.AddCredits(100);
+            if (Input.GetKeyDown(KeyCode.X)) Game.stats.pts++;
         }
     }
 
@@ -124,6 +152,10 @@ public class Bootstrap : MonoBehaviour
             ",\"enemies\":" + Enemy.Active.Count +
             ",\"nearDist\":" + (near ? nd.ToString("F1") : "-1") +
             ",\"nearHp\":" + (near ? near.hp : -1) +
+            ",\"maxHp\":" + p.maxHp + ",\"stims\":" + Game.stats.stims +
+            ",\"xp\":" + Game.stats.xp + ",\"level\":" + Game.stats.level +
+            ",\"pts\":" + Game.stats.pts + ",\"ranks\":" + Game.stats.RanksTotal +
+            ",\"hover\":\"" + (hover ? hover.id : "") + "\"" +
             ",\"fps\":" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") +
             ",\"t\":" + Time.time.ToString("F1") + "}");
     }

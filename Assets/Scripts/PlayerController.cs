@@ -20,7 +20,7 @@ public class PlayerController : MonoBehaviour
 
     public void TakeDamage(int amount)
     {
-        hp -= amount;
+        hp -= Mathf.Max(1, Mathf.RoundToInt(amount * (1f - Game.stats.DamageReduction)));
         lastHitTime = Time.time;
         if (hp > 0) return;
         // downed — reprinted at the deck's hull breach
@@ -52,8 +52,26 @@ public class PlayerController : MonoBehaviour
         cc.enabled = true;
     }
 
+    float regenAcc;
+
     void Update()
     {
+        // training/purchase-derived stats live on the run, not the prefab
+        var s = Game.stats;
+        maxHp = s.MaxHp;
+        speed = s.Speed;
+        if (s.Regen > 0 && hp < maxHp)
+        {
+            regenAcc += s.Regen * Time.deltaTime;
+            if (regenAcc >= 1f) { hp = Mathf.Min(maxHp, hp + (int)regenAcc); regenAcc %= 1f; }
+        }
+        if (Input.GetKeyDown(KeyCode.Q) && s.stims > 0)
+        {
+            s.stims--;
+            hp = Mathf.Min(maxHp, hp + Mathf.RoundToInt(maxHp * 0.45f));
+            Game.Msg("Stim injected.");
+        }
+
         if (Input.GetMouseButtonDown(0)) Cursor.lockState = CursorLockMode.Locked;
         if (Cursor.lockState == CursorLockMode.Locked || Application.isEditor || freeLook)
         {
